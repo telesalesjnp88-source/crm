@@ -1,7 +1,7 @@
 <!doctype html><html lang="th"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
-<script>window.__APPVER='1796273412';(function(){try{var run=window.__APPVER;fetch(location.pathname+'?_c='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){var m=t.match(/__APPVER='(\d+)'/);var lat=m&&m[1];if(lat&&run&&lat!==run&&sessionStorage.getItem('av')!==lat){sessionStorage.setItem('av',lat);location.reload();}}).catch(function(){});}catch(e){}})();</script>
+<script>window.__APPVER='1796298368';(function(){try{var run=window.__APPVER;fetch(location.pathname+'?_c='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){var m=t.match(/__APPVER='(\d+)'/);var lat=m&&m[1];if(lat&&run&&lat!==run&&sessionStorage.getItem('av')!==lat){sessionStorage.setItem('av',lat);location.reload();}}).catch(function(){});}catch(e){}})();</script>
 <title>Telesales Cockpit</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2944,14 +2944,19 @@ $('#scrAdd').onclick = () => { const id = 'u-'+Date.now(); S.customScripts.push(
 /* ---------- manager reports ---------- */
 let RP = 'day', repCat = 'all';
 const PERIODS = {day:'วันนี้', week:'สัปดาห์นี้', month:'เดือนนี้'};
-function periodStart(p){ const s = new Date(); s.setHours(0,0,0,0); if (p==='week') s.setDate(s.getDate() - ((s.getDay()+6)%7)); if (p==='month') s.setDate(1); return s; }
-function workdaysSince(d){ let n = 0; const x = new Date(d), t = new Date(); t.setHours(0,0,0,0); while (x <= t){ if (x.getDay()!==0) n++; x.setDate(x.getDate()+1); } return Math.max(1,n); }
+function periodStart(p){ if (/^m:/.test(p||'')){ const [y,m] = p.slice(2).split('-'); return new Date(+y, +m-1, 1); } const s = new Date(); s.setHours(0,0,0,0); if (p==='week') s.setDate(s.getDate() - ((s.getDay()+6)%7)); if (p==='month') s.setDate(1); return s; }
+// เลือกเดือนย้อนหลัง: RP = 'm:YYYY-MM' → ช่วง [วันที่ 1, วันที่ 1 ของเดือนถัดไป)
+function periodEnd(p){ if (!/^m:/.test(p||'')) return null; const s = periodStart(p); return new Date(s.getFullYear(), s.getMonth()+1, 1); }
+const inPer = (at, p) => { const d = new Date(at), e = periodEnd(p); return d >= periodStart(p) && (!e || d < e); };
+const perLabel = p => PERIODS[p] || periodStart(p).toLocaleDateString('th-TH', {month:'long', year:'numeric'});
+const perLast = p => { const e = periodEnd(p), t = new Date(); t.setHours(0,0,0,0); if (!e) return t; const l = new Date(e); l.setDate(l.getDate()-1); return l < t ? l : t; };
+function workdaysSince(d, upto){ let n = 0; const x = new Date(d), t = upto ? new Date(upto) : new Date(); t.setHours(0,0,0,0); while (x <= t){ if (x.getDay()!==0) n++; x.setDate(x.getDate()+1); } return Math.max(1,n); }
 function repStats(uid, p){
-  const b = BASE[uid] || {calls:0,ans:0,na:0,busy:0,won:0,amt:0,month:0};
-  const wd = workdaysSince(periodStart(p)), f = p==='day' ? 1 : wd*0.95;
-  const m = statsOf(S.log.filter(l => l.by===uid && new Date(l.at) >= periodStart(p)));
+  const past = /^m:/.test(p), b = (!past && BASE[uid]) || {calls:0,ans:0,na:0,busy:0,won:0,amt:0,month:0};
+  const wd = workdaysSince(periodStart(p), perLast(p)), f = p==='day' ? 1 : wd*0.95;
+  const m = statsOf(S.log.filter(l => l.by===uid && inPer(l.at, p)));
   const amt = (p==='month' ? b.month + b.amt : b.amt*f) + m.amt;
-  const u = USERS.find(x=>x.id===uid), teamT = (S.targets && S.targets.month) || 0, tgt = (teamT / Math.max(1, AGENTS0.length)) * (p==='month' ? 1 : wd/26);
+  const u = USERS.find(x=>x.id===uid), teamT = (S.targets && S.targets.month) || 0, tgt = (teamT / Math.max(1, AGENTS0.length)) * (p==='month' || past ? 1 : wd/26);
   return {uid, calls:Math.round(b.calls*f)+m.calls, ans:Math.round(b.ans*f)+m.ans, na:Math.round(b.na*f)+m.na, won:Math.round(b.won*f)+m.won, amt, tgt};
 }
 function repRowsData(){
@@ -2963,15 +2968,18 @@ function repTable(){
 }
 function renderReports(){
   const rows = repRowsData(), sum = k => rows.reduce((s,r)=>s+r[k],0);
-  $('#repSub').textContent = `${PERIODS[RP]} · ${periodStart(RP).toLocaleDateString('th-TH',{dateStyle:'medium'})} ถึง ${new Date().toLocaleDateString('th-TH',{dateStyle:'medium'})} · ${workdaysSince(periodStart(RP))} วันทำงาน`;
-  $('#repPeriod').innerHTML = Object.entries(PERIODS).map(([k,l]) => `<button class="chip" data-rp="${k}" aria-pressed="${RP===k}">${l}</button>`).join('');
+  const rpWd = workdaysSince(periodStart(RP), perLast(RP));
+  $('#repSub').textContent = `${perLabel(RP)} · ${periodStart(RP).toLocaleDateString('th-TH',{dateStyle:'medium'})} ถึง ${perLast(RP).toLocaleDateString('th-TH',{dateStyle:'medium'})} · ${rpWd} วันทำงาน`;
+  const mOpts = []; { const nd = new Date(); for (let i = 1; i <= 12; i++){ const d = new Date(nd.getFullYear(), nd.getMonth()-i, 1), k = 'm:'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); mOpts.push(`<option value="${k}"${RP===k?' selected':''}>${d.toLocaleDateString('th-TH',{month:'long',year:'numeric'})}</option>`); } }
+  $('#repPeriod').innerHTML = Object.entries(PERIODS).map(([k,l]) => `<button class="chip" data-rp="${k}" aria-pressed="${RP===k}">${l}</button>`).join('')
+    + `<select id="repMonth" class="chip" style="${/^m:/.test(RP)?'background:var(--accent-soft);border-color:var(--accent);color:var(--accent)':''}" aria-label="เลือกเดือนย้อนหลัง"><option value="">📅 ดูเดือนย้อนหลัง…</option>${mOpts.join('')}</select>`;
   const REPCAT = {all:'ทั้งหมด', sales:'💰 ยอดขาย', staff:'👥 พนักงาน', cust:'💗 ลูกค้า', calls:'📞 การโทร'};
   $('#repCat').innerHTML = Object.entries(REPCAT).map(([k,l]) => `<button class="chip" data-rcat="${k}" aria-pressed="${repCat===k}">${l}</button>`).join('');
   $$('#v-reports [data-cat]').forEach(el => { el.style.display = (repCat==='all' || el.dataset.cat===repCat) ? '' : 'none'; });
   const calls = sum('calls'), ans = sum('ans'), won = sum('won'), amt = sum('amt'), tgt = sum('tgt');
   const k = (l,v,meta,pct) => `<div class="kpi"><small>${l}</small><b>${v}</b><div class="meta">${meta}</div>${pct!=null?`<div class="prog" style="--c:${pct>=100?'var(--good)':'var(--warn)'}"><i style="width:${Math.min(100,pct)}%"></i></div>`:''}</div>`;
   $('#repKpis').innerHTML = k('ยอดขายทีม', baht(amt), `เป้า ${baht(tgt)} · ${Math.round(amt/tgt*100)}%`, amt/tgt*100) + k('จำนวนบิล', fmt(won), `AOV ${baht(won?amt/won:0)}`) +
-    k('อัตราปิดการขาย', (ans?won/ans*100:0).toFixed(1)+'%', `ปิดได้ ${fmt(won)} จากที่รับสาย ${fmt(ans)}`) + k('สายโทรออก', fmt(calls), `เฉลี่ย ${fmt(calls/rows.length/workdaysSince(periodStart(RP)))} สาย/คน/วัน`) +
+    k('อัตราปิดการขาย', (ans?won/ans*100:0).toFixed(1)+'%', `ปิดได้ ${fmt(won)} จากที่รับสาย ${fmt(ans)}`) + k('สายโทรออก', fmt(calls), `เฉลี่ย ${fmt(calls/rows.length/rpWd)} สาย/คน/วัน`) +
     k('อัตรารับสาย', (calls?ans/calls*100:0).toFixed(1)+'%', `ไม่รับสาย ${fmt(sum('na'))} สาย`);
   const cols = ['calls','ans','ansR','na','won','conv','amt','aov','pct'];
   const best = {}; cols.forEach(c => best[c] = c==='na' ? Math.min(...rows.map(r=>r[c])) : Math.max(...rows.map(r=>r[c])));
@@ -2983,14 +2991,14 @@ function renderReports(){
     <td style="min-width:140px"><div class="hbar" style="grid-template-columns:1fr 44px"><div class="track"><div class="fill" style="width:${Math.min(100,r.pct)}%;--c:${r.pct>=100?'var(--good)':'var(--warn)'}"></div></div><span class="num r">${Math.round(r.pct)}%</span></div></td></tr>`).join('');
   const mx = Math.max(...rows.map(r=>r.amt)) || 1;
   $('#repBars').innerHTML = rows.map(r => `<div class="hbar" style="grid-template-columns:90px 1fr 96px"><span>${uName(r.uid)}</span><div class="track"><div class="fill" style="width:${r.amt/mx*100}%;--c:${r.uid===S.user?'var(--accent)':'var(--s3)'}"></div></div><span class="num r">${baht(r.amt)}</span></div>`).join('');
-  const days = []; for (let i=6;i>=0;i--){ const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-i); days.push(d); }
+  const days = []; for (let i=6;i>=0;i--){ const d = perLast(RP); d.setDate(d.getDate()-i); days.push(d); }
   const baseDay = AGENTS0.reduce((a,id) => { const b = BASE[id]; if (b){ a.calls+=b.calls; a.ans+=b.ans; a.won+=b.won; a.amt+=b.amt; } return a; }, {calls:0,ans:0,won:0,amt:0});
   $('#repDaily').innerHTML = days.map((d,i) => { const sun = d.getDay()===0, f = i===6 ? 1 : sun ? 0 : 0.8 + ((d.getDate()*37)%11)/25;
     const L = statsOf(S.log.filter(l => new Date(l.at).toDateString()===d.toDateString()));
     return `<tr class="${i===6?'you':''}"><td>${d.toLocaleDateString('th-TH',{weekday:'short',day:'numeric',month:'short'})}${sun?' <span class="sub">วันหยุด</span>':''}</td><td class="r num">${fmt(baseDay.calls*f+L.calls)}</td><td class="r num">${fmt(baseDay.ans*f+L.ans)}</td><td class="r num">${fmt(baseDay.won*f+L.won)}</td><td class="r num">${baht(baseDay.amt*f+L.amt)}</td></tr>`; }).join('');
   // ===== รายงานเพิ่มเติม (คำนวณจากข้อมูลจริงที่บันทึก) =====
   const ps = periodStart(RP), byIdR = Object.fromEntries(CUST.map(c=>[c.id,c]));
-  const plog = S.log.filter(l => new Date(l.at) >= ps && l.out!=='skip'), pwon = plog.filter(l => l.out==='won');
+  const plog = S.log.filter(l => inPer(l.at, RP) && l.out!=='skip'), pwon = plog.filter(l => l.out==='won');
   // 🎯 สินค้าที่ปิดไม่ได้ (ต่อความสนใจ: สนใจ/ปิดได้/ปิดไม่ได้/อัตราปิด)
   const iS = {}; plog.forEach(l => (l.interests||[]).forEach(i => { const s = iS[i] = iS[i]||{t:0,w:0}; s.t++; if (l.out==='won') s.w++; }));
   const iRows = Object.entries(iS).map(([i,s])=>({i,t:s.t,w:s.w,lost:s.t-s.w,rate:s.t?s.w/s.t*100:0})).sort((a,b)=>b.lost-a.lost||b.t-a.t);
@@ -3021,7 +3029,7 @@ function renderReports(){
   const upL = plog.filter(l=>l.topic==='upsell'), crmL = plog.filter(l=>l.topic!=='upsell');
   const typCol = (ic,label,arr) => `<div class="span-6"><div class="lbl" style="margin-bottom:6px">${ic} ${label} <span class="sub">(${fmt(arr.length)} สาย · ปิด ${arr.length?Math.round(arr.filter(l=>l.out==='won').length/arr.length*100):0}%)</span></div>${arr.length?ocBars(ocOf(arr),arr.length):'<div class="sub">—</div>'}</div>`;
   $('#repOutcomeType').innerHTML = `<div class="m-grid">${typCol('🎁','อัพเซล',upL)}${typCol('🏷️','CRM (รีออเดอร์+7วัน)',crmL)}</div>`;
-  { const t0 = periodStart(RP), byIdR = Object.fromEntries(CUST.map(c => [c.id, c])), es = saleEdits().filter(e => new Date(e.at) >= t0).slice().sort((a,b) => new Date(b.at)-new Date(a.at));
+  { const t0 = periodStart(RP), byIdR = Object.fromEntries(CUST.map(c => [c.id, c])), es = saleEdits().filter(e => inPer(e.at, RP)).slice().sort((a,b) => new Date(b.at)-new Date(a.at));
     const diff = es.reduce((s,e) => s + ((+e.after.amount||0) - (+e.before.amount||0)), 0);
     $('#repEdits').innerHTML = es.length ? `<div class="sub" style="margin-bottom:8px">${es.length} รายการ · แก้ ${es.filter(e=>e.kind==='edit').length} · ยกเลิก ${es.filter(e=>e.kind==='void').length} · ยอดขายเปลี่ยนรวม <b>${diff>0?'+':diff<0?'−':''}${baht(Math.abs(diff))}</b></div><div class="tbl-wrap" style="border:0"><table style="min-width:640px"><thead><tr><th>เวลา</th><th>ผู้แก้</th><th>ลูกค้า</th><th>ประเภท</th><th class="r">ยอดเดิม</th><th class="r">ยอดใหม่</th><th>เหตุผล</th></tr></thead><tbody>${es.map(e => `<tr><td class="num" style="white-space:nowrap">${new Date(e.at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})}</td><td>${uName(e.by)}</td><td>${esc((byIdR[e.cust]||{}).name||'-')}${e.before.order_no?'<div class="sub mono">'+esc(e.before.order_no)+'</div>':''}</td><td>${e.kind==='void'?'<span class="pill bad">ยกเลิกการขาย</span>':'<span class="pill warn">แก้ไข</span>'}</td><td class="r num">${baht(+e.before.amount||0)}</td><td class="r num"><b>${baht(+e.after.amount||0)}</b></td><td style="font-size:13px">${esc(e.reason)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="sub">ยังไม่มีการแก้ไขการขายในช่วงนี้</div>'; }
   // 📥 ผลรายชื่อที่แจก ตามไฟล์ (source = 'นำเข้า <ไฟล์>')
@@ -3104,6 +3112,7 @@ function renderReports(){
   $('#repMonthOutcome').innerHTML = anyOut ? `<div class="tbl-wrap" style="border:0"><table style="min-width:640px"><thead><tr><th>เดือน</th><th class="r">โทรทั้งหมด</th>${ocCols.map(c=>`<th class="r">${c[0]}</th>`).join('')}</tr></thead><tbody>${mList.slice().reverse().map(k=>{const s=mOut[k]; return `<tr><td${k===curK?' style="font-weight:600"':''}>${mLbl(k)}</td><td class="r num"><b>${fmt(s.calls)}</b></td>${ocCols.map(c=>`<td class="r num">${s[c[1]]?fmt(s[c[1]])+' <span class="sub">'+Math.round(s[c[1]]/(s.calls||1)*100)+'%</span>':'-'}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div>` : '<div class="sub">ยังไม่มีผลการโทรที่บันทึก</div>';
 }
 $('#repPeriod').onclick = e => { const b = e.target.closest('[data-rp]'); if (b){ RP = b.dataset.rp; renderReports(); } };
+$('#repPeriod').onchange = e => { if (e.target.id==='repMonth' && e.target.value){ RP = e.target.value; renderReports(); } };
 $('#repCat').onclick = e => { const b = e.target.closest('[data-rcat]'); if (b){ repCat = b.dataset.rcat; renderReports(); } };
 /* ---------- สายที่โทรวันนี้ (หาลูกค้าที่โทรกลับ) ---------- */
 let CBK = {q:''};
@@ -3244,7 +3253,7 @@ $('#msAgent').onchange = e => { MS.uid = e.target.value; MS.day = ''; renderMySa
 $('#msMonth').onchange = e => { MS.m = e.target.value; MS.day = ''; renderMySales(); };
 if ($('#cbSearch')) $('#cbSearch').oninput = e => { CBK.q = e.target.value; renderCallbacks(); };
 $('#repCopy').onclick = () => copy(toTSV(repTable()), 'คัดลอกตารางแล้ว วางใน Excel หรือ Google Sheets ได้เลย');
-$('#repCsv').onclick = () => { if (!can('export')){ toast('คุณไม่มีสิทธิ์ส่งออกข้อมูล'); return; } const t = repTable(); audit('ส่งออก', 'รายงานผู้จัดการ '+PERIODS[RP], 'ไฟล์ CSV', '', (t.length-1)+' แถว'); save(); download(`รายงาน-${RP}-${stamp()}.csv`, toCSV(t)); toast('ส่งออกรายงานแล้ว'); };
+$('#repCsv').onclick = () => { if (!can('export')){ toast('คุณไม่มีสิทธิ์ส่งออกข้อมูล'); return; } const t = repTable(); audit('ส่งออก', 'รายงานผู้จัดการ '+perLabel(RP), 'ไฟล์ CSV', '', (t.length-1)+' แถว'); save(); download(`รายงาน-${RP.replace(':','-')}-${stamp()}.csv`, toCSV(t)); toast('ส่งออกรายงานแล้ว'); };
 
 /* ---------- import / export ---------- */
 const FIELDS = {
