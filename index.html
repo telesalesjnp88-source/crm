@@ -1,7 +1,7 @@
 <!doctype html><html lang="th"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
-<script>window.__APPVER='1796298368';(function(){try{var run=window.__APPVER;fetch(location.pathname+'?_c='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){var m=t.match(/__APPVER='(\d+)'/);var lat=m&&m[1];if(lat&&run&&lat!==run&&sessionStorage.getItem('av')!==lat){sessionStorage.setItem('av',lat);location.reload();}}).catch(function(){});}catch(e){}})();</script>
+<script>window.__APPVER='1796299734';(function(){try{var run=window.__APPVER;fetch(location.pathname+'?_c='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){var m=t.match(/__APPVER='(\d+)'/);var lat=m&&m[1];if(lat&&run&&lat!==run&&sessionStorage.getItem('av')!==lat){sessionStorage.setItem('av',lat);location.reload();}}).catch(function(){});}catch(e){}})();</script>
 <title>Telesales Cockpit</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2641,7 +2641,7 @@ function renderDashboard(){
   const pastTotal = agents.reduce((s,a)=>s+a.month-a.amt,0);
   const w = []; for (let i=1;i<d;i++){ const dow = new Date(now.getFullYear(), now.getMonth(), i).getDay(); w.push((dow===0?0.45:dow===6?0.7:1) * (0.8 + ((i*37)%11)/25)); }
   const ws = w.reduce((a,b)=>a+b,0) || 1, past = w.map(x => x/ws*pastTotal);
-  const T = S.targets.month, dayT = T/26, monthAmt = pastTotal + today;
+  const T = tgtOf(curYM()), dayT = dayTgtAmt(), monthAmt = pastTotal + today;
   const sum = k => agents.reduce((s,a)=>s+a[k],0);
   const calls = sum('calls'), ans = sum('ans'), won = sum('won');
   $('#dashSub').textContent = now.toLocaleDateString('th-TH',{dateStyle:'full'}) + ' · เป้าเดือนนี้ ' + baht(T);
@@ -2680,7 +2680,14 @@ function renderDashboard(){
   const lost = {}; agents.forEach(a => Object.entries(a.lost).forEach(([k,v]) => lost[k]=(lost[k]||0)+v));
   const le = Object.entries(lost).sort((a,b)=>b[1]-a[1]), lmax = le[0]?le[0][1]:1;
   $('#lostBars').innerHTML = le.map(([k,v])=>`<div class="hbar"><span>${esc(k)}</span><div class="track"><div class="fill" style="width:${v/lmax*100}%;--c:var(--bad)"></div></div><span class="num r">${v}</span></div>`).join('');
-  $('#targetBox').innerHTML = can('targets') ? `<div class="field" style="margin-top:18px"><label for="tMonth">เป้ายอดขายทีมต่อเดือน (บาท)</label><input type="number" id="tMonth" value="${T}" step="10000" min="0"></div><div style="display:flex;gap:10px;flex-wrap:wrap"><div class="field" style="flex:1 1 140px"><label for="tDayDial">เป้าโทรต่อคน/วัน (สาย)</label><input type="number" id="tDayDial" value="${dayTgt().dial}" step="5" min="1"></div><div class="field" style="flex:1 1 140px"><label for="tDayTalk">เป้ารับสายได้คุย/วัน (สาย)</label><input type="number" id="tDayTalk" value="${dayTgt().talk}" step="5" min="1"></div></div>` : '';
+  const tmRows = []; { const nd = new Date(); for (let i = -1; i <= 4; i++){ const d = new Date(nd.getFullYear(), nd.getMonth()-i, 1), ym = mrYM(d), b = ((S.targets||{}).byMonth||{})[ym];
+      tmRows.push(`<tr${i===0?' style="background:var(--accent-soft)"':''}><td>${d.toLocaleDateString('th-TH',{month:'short',year:'numeric'})}${i===0?' <span class="pill info">เดือนนี้</span>':''}</td>
+        <td><input type="number" data-tm-amt="${ym}" value="${b!=null?b:''}" placeholder="${tgtOf(ym)}" step="10000" min="0" style="width:120px"></td>
+        <td><input type="number" data-tm-wd="${ym}" value="${wdSet(ym)||''}" placeholder="${mrWorkdays(ym)} (อัตโนมัติ)" min="1" max="31" style="width:110px"></td>
+        <td class="r num sub">${baht(dayTgtAmt(ym))}</td></tr>`); } }
+  $('#targetBox').innerHTML = can('targets') ? `<div style="margin-top:18px"><div class="lbl" style="margin-bottom:6px">เป้ายอดขายทีม และวันทำงาน รายเดือน</div>
+    <div class="tbl-wrap" style="border:0;box-shadow:none"><table style="min-width:440px"><thead><tr><th>เดือน</th><th>เป้ายอดขายทีม (บาท)</th><th>วันทำงาน</th><th class="r">เป้า/วัน</th></tr></thead><tbody>${tmRows.join('')}</tbody></table></div>
+    <div class="sub" style="margin:4px 0 10px">ช่องว่าง = ใช้ค่าตั้งต้น (เป้าล่าสุด · วันทำงานนับ จ.–ส. อัตโนมัติ) · เป้า/คน = เป้าทีม ÷ จำนวนพนักงานขาย</div></div><div style="display:flex;gap:10px;flex-wrap:wrap"><div class="field" style="flex:1 1 140px"><label for="tDayDial">เป้าโทรต่อคน/วัน (สาย)</label><input type="number" id="tDayDial" value="${dayTgt().dial}" step="5" min="1"></div><div class="field" style="flex:1 1 140px"><label for="tDayTalk">เป้ารับสายได้คุย/วัน (สาย)</label><input type="number" id="tDayTalk" value="${dayTgt().talk}" step="5" min="1"></div></div>` : '';
   const tot = SUM.total;
   $('#sumMeta').textContent = SUM.meta;
   $('#segBar').innerHTML = SEGS.map(s=>`<div style="width:${s.count/tot*100}%;--c:${SEGC[s.k]}" title="${s.l} ${fmt(s.count)} ราย">${s.count/tot>=.05?(s.count/tot*100).toFixed(0)+'%':''}</div>`).join('');
@@ -2692,6 +2699,15 @@ function renderDashboard(){
   plan();
 }
 document.addEventListener('change', e => { if (e.target.id==='tDayDial' || e.target.id==='tDayTalk'){ const k = e.target.id==='tDayDial' ? 'dayDial' : 'dayTalk', v = Math.max(1, Math.round(+e.target.value||0)); audit('เป้าหมาย','ทีม Telesales', k==='dayDial'?'เป้าโทรต่อวัน':'เป้ารับสายได้คุยต่อวัน', String(dayTgt()[k==='dayDial'?'dial':'talk']), String(v)); S.targets = Object.assign({}, S.targets, {[k]: v}); save(); toast('บันทึกเป้าโทรรายวันแล้ว'); } });
+document.addEventListener('change', e => { const el = e.target, ymA = el.dataset && el.dataset.tmAmt, ymW = el.dataset && el.dataset.tmWd; if (!ymA && !ymW) return;
+  const t = S.targets = Object.assign({}, S.targets), raw = String(el.value).trim();
+  if (ymA){ const bm = t.byMonth = Object.assign({}, t.byMonth), old = tgtOf(ymA);
+    if (raw === '') delete bm[ymA]; else { const v = Math.max(0, Math.round(+raw||0)); bm[ymA] = v; if (ymA === curYM()) t.month = v; }
+    audit('เป้าหมาย','ทีม Telesales','เป้ายอดขาย '+ymA, baht(old), raw===''?'ค่าตั้งต้น':baht(+raw)); }
+  else { const wm = t.wdByMonth = Object.assign({}, t.wdByMonth), old = wdOf(ymW);
+    if (raw === '' || !(+raw > 0)) delete wm[ymW]; else wm[ymW] = Math.min(31, Math.round(+raw));
+    audit('เป้าหมาย','ทีม Telesales','วันทำงาน '+ymW, String(old), raw===''?'อัตโนมัติ':String(wm[ymW])); }
+  save(); renderDashboard(); toast('บันทึกแล้ว'); });
 document.addEventListener('change', e => { if (e.target.id==='tMonth'){ const v = Math.max(0, +e.target.value); audit('เป้าหมาย','ทีม Telesales','เป้ายอดขายต่อเดือน', baht(S.targets.month), baht(v)); S.targets.month = v; S.targets.byMonth = Object.assign({}, S.targets.byMonth, {[mrYM(new Date())]: v}); save(); renderDashboard(); toast('บันทึกเป้ายอดขายแล้ว'); } });
 function plan(){
   const g = SEGS[+$('#pGroup').value], mode = $('#pVip').value;
@@ -2835,6 +2851,11 @@ function mrParseItems(text){ const out = {}; let gift = 0;
     const q = (seg.match(/(?:×|\*|(?<![A-Za-z])x)\s*(\d+)/i)||[])[1]; /* not the X in 'IX12' */ out[m[0]] = (out[m[0]]||0) + (+q||1); });
   return { models: out, gift }; }
 function mrWorkdays(ym){ const [y,m] = ym.split('-').map(Number); const dim = new Date(y, m, 0).getDate(); let n=0; for(let d=1;d<=dim;d++){ if(new Date(y,m-1,d).getDay()!==0) n++; } return n; }
+/* วันทำงานของเดือน: S.targets.wdByMonth['YYYY-MM'] (ผู้จัดการตั้ง) ไม่งั้นนับ จันทร์–เสาร์ อัตโนมัติ */
+const wdSet = ym => { const w = ((S.targets || {}).wdByMonth || {})[ym]; return +w > 0 ? +w : 0; };
+const wdOf = ym => wdSet(ym) || mrWorkdays(ym);
+const curYM = () => mrYM(new Date());
+const dayTgtAmt = (ym = curYM()) => tgtOf(ym) / Math.max(1, wdOf(ym));
 function renderMonthly(){
   if (!MR.ym) MR.ym = mrYM(new Date());
   const sel = $('#mrMonth'), now = new Date();
@@ -2853,7 +2874,7 @@ function renderMonthly(){
   const pmap = {}; let gifts=0; won.forEach(l => { const p=mrParseItems(l.items||l.auto); gifts+=p.gift; Object.keys(p.models).forEach(k => { pmap[k]=(pmap[k]||{u:0,c:0}); if(isUp(l)) pmap[k].u+=p.models[k]; else pmap[k].c+=p.models[k]; }); });
   const pkeys = Object.keys(pmap).sort((a,b)=>(pmap[b].u+pmap[b].c)-(pmap[a].u+pmap[a].c));
   const totUnits = pkeys.reduce((s,k)=>s+pmap[k].u+pmap[k].c,0);
-  const wd = mrWorkdays(MR.ym), soldDays = dkeys.length, perDay = soldDays? total/soldDays : 0, proj = Math.round(perDay*wd);
+  const wd = wdOf(MR.ym), soldDays = dkeys.length, perDay = soldDays? total/soldDays : 0, proj = Math.round(perDay*wd);
   const bestDay = dkeys.slice().sort((a,b)=>(dmap[b].up+dmap[b].crm)-(dmap[a].up+dmap[a].crm))[0], topP = pkeys[0], pct = tgt? Math.round(total/tgt*100) : 0;
   const row = (cells, head) => `<tr>${cells.map((c,i)=>`<${head?'th':'td'} style="padding:6px 8px;border-bottom:0.5px solid var(--line);${i>0?'text-align:right':'text-align:left'}">${c}</${head?'th':'td'}>`).join('')}</tr>`;
   const share = v => total? Math.round(v/total*100)+'%' : '0%';
@@ -2956,7 +2977,7 @@ function repStats(uid, p){
   const wd = workdaysSince(periodStart(p), perLast(p)), f = p==='day' ? 1 : wd*0.95;
   const m = statsOf(S.log.filter(l => l.by===uid && inPer(l.at, p)));
   const amt = (p==='month' ? b.month + b.amt : b.amt*f) + m.amt;
-  const u = USERS.find(x=>x.id===uid), teamT = (S.targets && S.targets.month) || 0, tgt = (teamT / Math.max(1, AGENTS0.length)) * (p==='month' || past ? 1 : wd/26);
+  const ym = past ? p.slice(2) : curYM(), teamT = tgtOf(ym), tgt = (teamT / Math.max(1, AGENTS0.length)) * (p==='month' || past ? 1 : Math.min(1, wd/wdOf(ym)));
   return {uid, calls:Math.round(b.calls*f)+m.calls, ans:Math.round(b.ans*f)+m.ans, na:Math.round(b.na*f)+m.na, won:Math.round(b.won*f)+m.won, amt, tgt};
 }
 function repRowsData(){
@@ -2968,7 +2989,7 @@ function repTable(){
 }
 function renderReports(){
   const rows = repRowsData(), sum = k => rows.reduce((s,r)=>s+r[k],0);
-  const rpWd = workdaysSince(periodStart(RP), perLast(RP));
+  const rpWd = (/^m:/.test(RP) && wdSet(RP.slice(2))) || workdaysSince(periodStart(RP), perLast(RP));
   $('#repSub').textContent = `${perLabel(RP)} · ${periodStart(RP).toLocaleDateString('th-TH',{dateStyle:'medium'})} ถึง ${perLast(RP).toLocaleDateString('th-TH',{dateStyle:'medium'})} · ${rpWd} วันทำงาน`;
   const mOpts = []; { const nd = new Date(); for (let i = 1; i <= 12; i++){ const d = new Date(nd.getFullYear(), nd.getMonth()-i, 1), k = 'm:'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); mOpts.push(`<option value="${k}"${RP===k?' selected':''}>${d.toLocaleDateString('th-TH',{month:'long',year:'numeric'})}</option>`); } }
   $('#repPeriod').innerHTML = Object.entries(PERIODS).map(([k,l]) => `<button class="chip" data-rp="${k}" aria-pressed="${RP===k}">${l}</button>`).join('')
@@ -3217,7 +3238,7 @@ function renderMySales(){
   logs.forEach(l => { const dd = new Date(l.at).getDate(); if (days[dd-1]) days[dd-1].logs.push(l); });
   const sumT = (L, t) => L.filter(l => l.out==='won' && (t ? l.topic==='upsell' : l.topic!=='upsell')).reduce((s,l)=>s+(+l.amount||0),0);
   days.forEach(x => { x.m = statsOf(x.logs); x.up = sumT(x.logs, true); x.re = sumT(x.logs, false); });
-  const tot = statsOf(logs), tgtM = tgtOf(MS.m) / Math.max(1, agents.length), tgtD = tgtM / 26;
+  const tot = statsOf(logs), tgtM = tgtOf(MS.m) / Math.max(1, agents.length), tgtD = tgtM / Math.max(1, wdOf(MS.m));
   const today = isCur ? days[now.getDate()-1] : null, best = days.reduce((b,x) => x.m.amt > (b?b.m.amt:0) ? x : b, null);
   const sold = days.filter(x => x.m.amt>0).length;
   $('#msTiles').innerHTML = [
@@ -3925,7 +3946,7 @@ function renderFlow(){
   const ready = vis.filter(c => tileFn('queue')(st(c.id))).map(c => (c._sc = scoreOf(c), c)).sort((a,b)=>(b._sc.pri-a._sc.pri)||(b._sc.s-a._sc.s));
   const a = appts(), overdue = vis.filter(c => { const x = st(c.id); return hasAppt(x) && new Date(x.nextAt) < new Date(now.getFullYear(), now.getMonth(), now.getDate()); });
   const lastImp = S.audit.filter(x => x.type==='นำเข้า').slice(-1)[0];
-  const agents = AGENTS0.map(agentStats), sales = can('dashboard') ? agents.reduce((s,x)=>s+x.amt,0) : m.amt, dayT = S.targets.month/26;
+  const agents = AGENTS0.map(agentStats), sales = can('dashboard') ? agents.reduce((s,x)=>s+x.amt,0) : m.amt, dayT = dayTgtAmt();
   const outs = Object.entries(OUT).map(([k,o]) => [o.l.replace(' ครั้งที่ ',' '), T.filter(l=>l.out===k).length, o.c]).filter(x=>x[1]);
   const step = (n, title, desc, body, btn, view, warn) => `<div class="card flow" style="${warn?'border-color:var(--warn)':''}">
     <div style="display:flex;gap:10px;align-items:center"><span class="flown">${n}</span><h3 style="margin:0">${title}</h3></div>
@@ -3957,7 +3978,7 @@ function renderFlow(){
 /* ---------- manager dashboard (3 pages) ---------- */
 const SLOTS = {
   sales_today:  {l:'ยอดขายวันนี้',        src:'ระบบออเดอร์ (MY Order / JST) + ออเดอร์ที่ปิดจากการโทร', st:'part', now:'ตอนนี้นับเฉพาะยอดที่ปิดจากการโทรในระบบนี้'},
-  target_today: {l:'เป้าหมายวันนี้',      src:'ตั้งค่าในระบบ (เป้าเดือน ÷ 26 วันทำงาน)', st:'ready', now:'ใช้ได้แล้ว แก้เป้าได้ที่หน้า ยอดขายและ KPI'},
+  target_today: {l:'เป้าหมายวันนี้',      src:'ตั้งค่าในระบบ (เป้าเดือน ÷ วันทำงานของเดือน)', st:'ready', now:'ใช้ได้แล้ว แก้เป้าได้ที่หน้า ยอดขายและ KPI'},
   calls_today:  {l:'จำนวนสายการโทร',      src:'ระบบโทรศัพท์ (VoIP / ตู้สาขา) นับสายอัตโนมัติ', st:'part', now:'ตอนนี้นับจากการกดบันทึกผลการโทร'},
   bills_today:  {l:'จำนวนบิล',            src:'ระบบออเดอร์ (MY Order / JST)', st:'part', now:'ตอนนี้นับเฉพาะออเดอร์ที่สร้างจากการโทร'},
   answer_rate:  {l:'อัตรารับสาย',          src:'ระบบโทรศัพท์ หรือผลการโทรที่บันทึก', st:'part', now:'คำนวณจากผลการโทร (ไม่รับสาย = ไม่รับ)'},
@@ -3978,7 +3999,7 @@ function mgFig(uid, period){
   let r = {uid, calls:m.calls, ans:m.ans, na:m.na, won:m.won, amt:m.amt, follow};
   if (dashSample()){ const b = repStats(uid, period); r = {...r, calls:b.calls, ans:b.ans, na:b.na, won:b.won, amt:b.amt, follow: follow + (EX_FOLLOW[uid]||0)}; }
   r.ansR = r.calls ? r.ans/r.calls*100 : null; r.conv = r.ans ? r.won/r.ans*100 : null; r.aov = r.won ? r.amt/r.won : null;
-  const u = USERS.find(x=>x.id===uid); r.tgt = (u.target||0) * (period==='month' ? 1 : workdaysSince(periodStart(period))/26);
+  const u = USERS.find(x=>x.id===uid); r.tgt = (u.target||0) * (period==='month' ? 1 : Math.min(1, workdaysSince(periodStart(period))/wdOf(curYM())));
   return r;
 }
 const pct = v => v==null ? '<span class="sub">-</span>' : v.toFixed(1)+'%';
@@ -4012,7 +4033,7 @@ const kfmt = v => v>=1000000 ? '฿'+(v/1000000).toFixed(1)+'M' : v>=1000 ? '฿
 let DDR = 30;
 function mgTeam(){
   const rows = AGENTS0.map(id => mgFig(id, 'day')), sum = k => rows.reduce((s,r)=>s+r[k],0);
-  const sales = sum('amt'), target = S.targets.month/26, calls = sum('calls'), bills = sum('won'), ans = sum('ans');
+  const sales = sum('amt'), target = dayTgtAmt(), calls = sum('calls'), bills = sum('won'), ans = sum('ans');
   const dot = k => `<span class="ddslot" title="${SLOTS[k].src} · ${SLOT_ST[SLOTS[k].st][0]}"><i style="background:var(--${SLOTS[k].st==='ready'?'good':'warn'})"></i>${SLOT_ST[SLOTS[k].st][0]}</span>`;
   const card = (k, v, meta, hi) => `<div class="ddk ${hi?'hi':''}"><div class="ddk-top"><small>${SLOTS[k].l}</small>${hi?'<span class="ddmore" aria-hidden="true">•••</span>':''}</div><b>${v}</b><div class="ddk-meta">${meta}</div>${dot(k)}</div>`;
   $('#ddKpis').innerHTML =
