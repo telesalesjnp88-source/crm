@@ -1,7 +1,7 @@
 <!doctype html><html lang="th"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
-<script>window.__APPVER='1796301798';(function(){try{var run=window.__APPVER;fetch(location.pathname+'?_c='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){var m=t.match(/__APPVER='(\d+)'/);var lat=m&&m[1];if(lat&&run&&lat!==run&&sessionStorage.getItem('av')!==lat){sessionStorage.setItem('av',lat);location.reload();}}).catch(function(){});}catch(e){}})();</script>
+<script>window.__APPVER='1796302185';(function(){try{var run=window.__APPVER;fetch(location.pathname+'?_c='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){var m=t.match(/__APPVER='(\d+)'/);var lat=m&&m[1];if(lat&&run&&lat!==run&&sessionStorage.getItem('av')!==lat){sessionStorage.setItem('av',lat);location.reload();}}).catch(function(){});}catch(e){}})();</script>
 <title>JNP88 CRM</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1819,7 +1819,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-pace
   if (b.dataset.pace==='easy'){ F.ctype = 'easy'; F.apptDate = ''; F.tile = 'queue'; go('queue'); }
 });
 setInterval(checkPaceAlert, 60000);
-function updateTop(){ const m = statsOf(todayLogs(S.user)); $('#todayStat').textContent = `โทรวันนี้ ${m.calls} · ปิดได้ ${m.won} · ${baht(m.amt)}`; }
+function updateTop(){ const team = can('seeAll'), m = statsOf(team ? todayLogs('').filter(l => AGENTS0.includes(l.by)) : todayLogs(S.user)); $('#todayStat').textContent = `${team ? 'ทีมวันนี้ โทร' : 'โทรวันนี้'} ${m.calls} · ปิดได้ ${m.won} · ${baht(m.amt)}`; $('#todayStat').title = team ? 'รวมพนักงานขายทุกคน วันนี้' : 'ของฉัน วันนี้'; }
 
 /* ---------- queue ---------- */
 /* ---------- ประเภทลูกค้าตามโอกาสรับสาย ---------- */
